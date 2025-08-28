@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+
+{% block title %}Book a Table{% endblock %}
+
+{% block content %}
+<h2>Book a Table</h2>
+
+{% if form.non_field_errors %}
+    <div style="color: red; margin-bottom: 15px;">
+        {{ form.non_field_errors }}
+    </div>
+{% endif %}
+
+<form method="post" id="booking-form">
+    {% csrf_token %}
+
+    <div class="form-group">
+        <label for="{{ form.first_name.id_for_label }}">First Name:</label>
+        {{ form.first_name }}
+        {% if form.first_name.errors %}
+            <div style="color: red;">{{ form.first_name.errors }}</div>
+        {% endif %}
+    </div>
+
+    <div class="form-group">
+        <label for="{{ form.reservation_date.id_for_label }}">Reservation Date:</label>
+        {{ form.reservation_date }}
+        {% if form.reservation_date.errors %}
+            <div style="color: red;">{{ form.reservation_date.errors }}</div>
+        {% endif %}
+    </div>
+
+    <div class="form-group">
+        <label for="{{ form.reservation_time.id_for_label }}">Reservation Time:</label>
+        {{ form.reservation_time }}
+        {% if form.reservation_time.errors %}
+            <div style="color: red;">{{ form.reservation_time.errors }}</div>
+        {% endif %}
+    </div>
+
+    <button type="submit" class="btn">Make Reservation</button>
+</form>
+
+<div class="current-bookings">
+    <h3>Current Reservations for <span id="selected-date">{{ today }}</span></h3>
+    <div id="current-reservations">
+        <!-- Will be populated by JavaScript -->
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const dateInput = document.getElementById('id_reservation_date');
+    const timeSelect = document.getElementById('id_reservation_time');
+    const selectedDateSpan = document.getElementById('selected-date');
+    const currentReservationsDiv = document.getElementById('current-reservations');
+
+    // Set today's date as default
+    const today = new Date().toISOString().split('T')[0];
+    if (!dateInput.value) {
+        dateInput.value = today;
+    }
+
+    function formatTime(timeString) {
+        if (!timeString) return '';
+        // Convert "10:00:00" to "10AM" or "19:00:00" to "7PM"
+        const [hours, minutes] = timeString.split(':');
+        const hourNum = parseInt(hours, 10);
+        const ampm = hourNum >= 12 ? 'PM' : 'AM';
+        const displayHour = hourNum % 12 || 12;
+        return `${displayHour}${ampm}`;
+    }
+
+    function loadBookingsForDate(date) {
+        fetch(`/bookings/?date=${date}`)
+            .then(response => response.json())
+            .then(bookings => {
+                // Get booked times
+                const bookedTimes = bookings.map(b => {
+                    if (b.fields && b.fields.reservation_time) {
+                        return b.fields.reservation_time;
+                    }
+                    return null;
+                }).filter(time => time !== null);
+
+                // Disable booked time slots
+                Array.from(timeSelect.options).forEach(option => {
+                    if (option.value && bookedTimes.includes(option.value)) {
+                        option.disabled = true;
+                        option.style.color = '#999';
+                        option.text = option.text + ' (Booked)';
+                    } else if (option.value) {
+                        option.disabled = false;
+                        option.style.color = 'black';
+                        option.text = option.text.replace(' (Booked)', '');
+                    }
+                });
+
+                // Update current reservations display
+                selectedDateSpan.textContent = date;
+                if (bookings.length === 0) {
+                    currentReservationsDiv.innerHTML = '<p>No Booking</p>';
+                } else {
+                    let html = '<ul>';
+                    bookings.forEach(booking => {
+                        const fields = booking.fields || booking;
+                        const formattedTime = formatTime(fields.reservation_time);
+                        html += `<li>${fields.first_name} - ${formattedTime}</li>`;
+                    });
+                    html += '</ul>';
+                    currentReservationsDiv.innerHTML = html;
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching bookings:', error);
+                currentReservationsDiv.innerHTML = '<p>Error loading bookings</p>';
+            });
+    }
+
+    // Load initial data
+    loadBookingsForDate(dateInput.value || today);
+
+    // Listen for date changes
+    dateInput.addEventListener('change', function() {
+        loadBookingsForDate(this.value);
+        timeSelect.value = ''; // Clear time selection
+    });
+});
+</script>
+{% endblock %}

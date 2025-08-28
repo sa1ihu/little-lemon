@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block title %}All Reservations{% endblock %}
+
+{% block content %}
+<h2>All Reservations</h2>
+
+<div style="background-color: #f8f8f8; padding: 15px; border-radius: 5px; margin-top: 20px;">
+    <h3>JSON Data:</h3>
+    <pre id="json-data">Loading...</pre>
+</div>
+
+<div style="margin-top: 30px;">
+    <h3>Formatted View:</h3>
+    <div id="formatted-bookings">
+        {% if bookings %}
+            <ul>
+            {% for booking in bookings %}
+                <li>{{ booking.first_name }} - {{ booking.reservation_date }} at {{ booking.reservation_time }}</li>
+            {% empty %}
+                <p>No bookings found.</p>
+            {% endfor %}
+            </ul>
+        {% else %}
+            <p>No bookings found.</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// Fetch and display JSON data
+fetch('/bookings/')
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById('json-data').textContent = JSON.stringify(data, null, 2);
+    })
+    .catch(error => {
+        document.getElementById('json-data').textContent = 'Error loading data: ' + error;
+    });
+</script>
+{% endblock %}
